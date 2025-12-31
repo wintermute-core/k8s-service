@@ -371,7 +371,11 @@ spec:
           {{- end }}
           {{- range $name, $value := .Values.emptyDirs }}
             - name: {{ $name }}
+              {{- if kindIs "map" $value }}
+              mountPath: {{ quote $value.mountPath }}
+              {{- else }}
               mountPath: {{ quote $value }}
+              {{- end }}
           {{- end }}
           {{- /* END VOLUME MOUNT LOGIC */ -}}
 
@@ -471,7 +475,12 @@ spec:
     {{- end }}
     {{- range $name, $value := .Values.emptyDirs }}
         - name: {{ $name }}
-          emptyDir: {}
+          emptyDir:
+            {{- if kindIs "map" $value }}
+            {{- if $value.medium }}
+            medium: {{ $value.medium }}
+            {{- end }}
+            {{- end }}
     {{- end }}
     {{- /* END VOLUME LOGIC */ -}}
 
