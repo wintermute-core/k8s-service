@@ -1,0 +1,14 @@
+serviceMonitor:
+  enabled: true
+  namespace: monitoring
+  endpoints:
+    dragonfly:
+      interval: 10s
+      path: /metrics
+      port: redis
+      scheme: http
+    metrics:
+      interval: 10s
+      path: /metrics
+      port: metrics
+      scheme: http

@@ -1,3 +1,4 @@
+//go:build all || tpl
 // +build all tpl
 
 // NOTE: We use build flags to differentiate between template tests and integration tests so that you can conveniently
@@ -15,6 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const serviceMonitorDeterministicRenderAttempts = 20
 
 // Test that setting serviceMonitor.enabled = false will cause the helm template to not render the Service Monitor resource
 func TestK8SServiceServiceMonitorEnabledFalseDoesNotCreateServiceMonitor(t *testing.T) {
@@ -63,4 +66,29 @@ func TestK8SServiceServiceMonitorEnabledCreatesServiceMonitor(t *testing.T) {
 	assert.Equal(t, "/metrics", defaultEndpoint.Path)
 	assert.Equal(t, "http", defaultEndpoint.Port)
 	assert.Equal(t, "http", defaultEndpoint.Scheme)
+}
+
+// TestK8SServiceServiceMonitorEndpointsRenderDeterministically pins endpoint order.
+func TestK8SServiceServiceMonitorEndpointsRenderDeterministically(t *testing.T) {
+	t.Parallel()
+
+	helmChartPath, err := filepath.Abs(filepath.Join("..", "charts", "k8s-service"))
+	require.NoError(t, err)
+
+	options := &helm.Options{
+		ValuesFiles: []string{
+			filepath.Join("..", "charts", "k8s-service", "linter_values.yaml"),
+			filepath.Join("fixtures", "service_monitor_multiple_endpoints_values.yaml"),
+		},
+	}
+
+	for attempt := 0; attempt < serviceMonitorDeterministicRenderAttempts; attempt++ {
+		out := helm.RenderTemplate(t, options, helmChartPath, "servicemonitor", []string{"templates/servicemonitor.yaml"})
+
+		rendered := prometheus_operator_v1.ServiceMonitor{}
+		require.NoError(t, yaml.Unmarshal([]byte(out), &rendered))
+		require.Len(t, rendered.Spec.Endpoints, 2)
+		require.Equal(t, "redis", rendered.Spec.Endpoints[0].Port)
+		require.Equal(t, "metrics", rendered.Spec.Endpoints[1].Port)
+	}
 }

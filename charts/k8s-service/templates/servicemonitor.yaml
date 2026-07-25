@@ -1,4 +1,8 @@
 {{- if .Values.serviceMonitor.enabled }}
+{{- $serviceMonitorEndpoints := list }}
+{{- range $endpointName := keys .Values.serviceMonitor.endpoints | sortAlpha }}
+{{- $serviceMonitorEndpoints = append $serviceMonitorEndpoints (index $.Values.serviceMonitor.endpoints $endpointName) }}
+{{- end }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -15,7 +19,7 @@ metadata:
     {{- end }}
 spec:
   endpoints:
-    {{- values .Values.serviceMonitor.endpoints | toYaml | nindent 6 }}
+    {{- $serviceMonitorEndpoints | toYaml | nindent 6 }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ template "k8s-service.name" . }}
